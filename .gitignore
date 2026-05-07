@@ -1,2 +1,10 @@
 # Visual Studio
 .vs/
+obj/
+bin/
+.vs/
+node_modules/
+dist/
+*.lock
+.env
+.env
