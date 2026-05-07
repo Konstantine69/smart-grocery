@@ -1,0 +1,45 @@
+.app-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+}
+
+.products-grid {
+  display: grid;
+  /* repeat(auto-fill...) делает сетку адаптивной, 
+     а minmax(200px, 1fr) заставит их встать по 4-5 в ряд на большом экране */
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 25px;
+  margin-top: 30px;
+}
+
+.product-card img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover; /* Чтобы картинка не растягивалась, а аккуратно обрезалась */
+  border-radius: 5px;
+}
+
+.product-card h3 {
+  margin-top: 0;
+}
+
+.price {
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: #2c3e50;
+}
+
+button {
+  background-color: #4CAF50;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+button:hover {
+  background-color: #45a049;
+}

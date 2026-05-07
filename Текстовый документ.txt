@@ -1,0 +1,45 @@
+-- 1. Insert Users (1 Admin, 2 Customers)
+-- Password hashes are just dummy strings for now
+INSERT INTO users (email, password_hash, role, first_name, last_name, phone) VALUES
+('admin@store.com', 'hashed_pass_123', 'admin', 'John', 'Doe', '+1234567890'),
+('alice@example.com', 'hashed_pass_456', 'customer', 'Alice', 'Smith', '+1987654321'),
+('bob@example.com', 'hashed_pass_789', 'customer', 'Bob', 'Johnson', '+1555666777');
+
+-- 2. Insert Categories
+INSERT INTO categories (name, description) VALUES
+('Vegetables & Fruits', 'Fresh organic vegetables and sweet fruits'),
+('Meat & Poultry', 'High quality fresh meat and chicken'),
+('Dairy & Eggs', 'Milk, cheese, butter, and farm eggs'),
+('Pantry', 'Pasta, rice, canned goods, and spices');
+
+-- 3. Insert Products
+-- category_id matches the IDs of categories inserted above
+INSERT INTO products (category_id, name, description, price, stock_quantity, unit, unit_value, image_url) VALUES
+(2, 'Chicken Breast', 'Boneless, skinless chicken breast fillets', 8.50, 50, 'kg', 1.00, 'https://example.com/images/chicken.jpg'),
+(3, 'Whole Milk', '100% organic whole milk', 2.20, 100, 'l', 1.00, 'https://example.com/images/milk.jpg'),
+(4, 'Penne Pasta', 'Italian wheat penne pasta', 1.80, 200, 'pcs', 1.00, 'https://example.com/images/pasta.jpg'),
+(1, 'Cherry Tomatoes', 'Sweet and juicy cherry tomatoes', 3.50, 30, 'g', 250.00, 'https://example.com/images/tomatoes.jpg'),
+(1, 'Garlic', 'Fresh garlic bulb', 0.90, 150, 'pcs', 1.00, 'https://example.com/images/garlic.jpg'),
+(3, 'Heavy Cream 20%', 'Perfect for cooking and sauces', 4.00, 40, 'ml', 500.00, 'https://example.com/images/cream.jpg');
+
+-- 4. Insert Cart Items (Alice - user_id 2 adds items to her cart)
+INSERT INTO cart_items (user_id, product_id, quantity) VALUES
+(2, 1, 1), -- 1x Chicken Breast
+(2, 3, 2), -- 2x Penne Pasta
+(2, 6, 1); -- 1x Heavy Cream
+
+-- 5. Insert Orders (Bob - user_id 3 made an order)
+INSERT INTO orders (user_id, total_amount, status, shipping_address) VALUES
+(3, 10.70, 'paid', '123 Main Street, Apt 4B, New York, NY 10001');
+
+-- 6. Insert Order Items (Items belonging to Bob's order above - order_id 1)
+-- Notice we save the price_at_purchase just in case the main product price changes later
+INSERT INTO order_items (order_id, product_id, quantity, price_at_purchase) VALUES
+(1, 1, 1, 8.50), -- 1x Chicken Breast
+(1, 3, 1, 2.20); -- 1x Whole Milk
+
+-- 7. Insert Saved Recipes (An AI generated recipe Alice saved based on her cart)
+INSERT INTO saved_recipes (user_id, title, ingredients, instructions) VALUES
+(2, 'Creamy Garlic Chicken Pasta', 
+ 'Chicken Breast, Penne Pasta, Heavy Cream, Garlic, Parmesan Cheese', 
+ '1. Boil a large pot of salted water and cook penne pasta. 2. Cut chicken breast into bite-sized pieces and season. 3. Cook chicken in a skillet until golden. 4. Add minced garlic and pour in the heavy cream. 5. Simmer until the sauce thickens. 6. Toss the cooked pasta into the sauce and serve immediately.');

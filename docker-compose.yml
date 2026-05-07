@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  # 1. Наша база данных PostgreSQL
+  postgres_db:
+    image: postgres:15-alpine # Используем легкую версию Postgres 15
+    container_name: smart_grocery_db
+    restart: always
+    environment:
+      POSTGRES_USER: admin           # Логин для базы (можешь поменять)
+      POSTGRES_PASSWORD: root        # Пароль (можешь поменять)
+      POSTGRES_DB: smart_grocery     # Название твоей базы данных
+    ports:
+      - "5432:5432"                  # Пробрасываем порт на твой комп
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # Сохраняем данные, чтобы они не удалились при перезапуске
+
+  # 2. Визуальный интерфейс pgAdmin (чтобы не писать команды вслепую)
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: smart_grocery_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com # Логин для входа в веб-интерфейс
+      PGADMIN_DEFAULT_PASSWORD: root         # Пароль для веб-интерфейса
+    ports:
+      - "5050:80"                    # Интерфейс будет доступен по порту 5050 на компе
+    depends_on:
+      - postgres_db                  # Ждем, пока запустится база, потом запускаем pgAdmin
+
+volumes:
+  postgres_data: # Объявляем хранилище данных

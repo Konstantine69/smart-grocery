@@ -1,0 +1,80 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using SmartGrocery.API.DTOs;
+using SmartGrocery.API.Models;
+using System.Text.Json;
+
+namespace SmartGrocery.API.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class RecipeController : ControllerBase
+    {
+        private readonly SmartGroceryDbContext _context;
+        private readonly IHttpClientFactory _httpClientFactory;
+
+        public RecipeController(SmartGroceryDbContext context, IHttpClientFactory httpClientFactory)
+        {
+            _context = context;
+            _httpClientFactory = httpClientFactory;
+        }
+
+        [HttpPost("generate/{userId}")]
+        public async Task<IActionResult> GenerateRecipe(int userId)
+        {
+            // 1. Достаем продукты из корзины пользователя
+            var ingredients = await _context.CartItems
+                .Where(ci => ci.UserId == userId)
+                .Select(ci => ci.Product.Name)
+                .ToListAsync();
+
+            if (ingredients.Count == 0)
+                return BadRequest("Ваша корзина пуста. Не из чего готовить!");
+
+            // 2. Готовим запрос к Python ИИ-сервису
+            var httpClient = _httpClientFactory.CreateClient();
+            var payload = new { ingredients = ingredients };
+
+            // ВАЖНО: убедись, что адрес совпадает с портом uvicorn (обычно 8000)
+            var pythonServiceUrl = "http://127.0.0.1:8000/generate-recipe";
+
+            try
+            {
+                var response = await httpClient.PostAsJsonAsync(pythonServiceUrl, payload);
+
+                if (!response.IsSuccessStatusCode)
+                    return StatusCode(500, "ИИ-сервис временно недоступен");
+
+                // 3. Получаем ответ от Python
+                var aiData = await response.Content.ReadFromJsonAsync<AiRecipeResponseDto>();
+
+                if (aiData == null) return StatusCode(500, "Ошибка при обработке рецепта");
+
+                Console.WriteLine($"AI вернул заголовок: {aiData.Title}");
+
+                // 4. Сохраняем рецепт в базу данных (таблица saved_recipes)
+                var savedRecipe = new SavedRecipe
+                {
+                    UserId = userId,
+                    Title = aiData.Title,
+                    Ingredients = aiData.Ingredients,
+                    Instructions = aiData.Instructions,
+                };
+
+                _context.SavedRecipes.Add(savedRecipe);
+                await _context.SaveChangesAsync();
+
+                // 5. Возвращаем результат
+                return Ok(new
+                {
+                    message = "Рецепт успешно сгенерирован и сохранен!",
+                    recipe = aiData
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Ошибка связи с ИИ: {ex.Message}");
+            }
+        }
+    }
+}
