@@ -1,6 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using SmartGrocery.API.Models;
-using SmartGrocery.API.Models.Enums; // <-- Добавь using для папки с Enum
+using SmartGrocery.API.Models.Enums;
+using SmartGrocery.API.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,6 +53,34 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddHttpClient();
 
+// --- JWT АУТЕНТИФИКАЦИЯ ---
+var jwtSettings = builder.Configuration.GetSection("Jwt");
+var secretKey = jwtSettings["Key"];
+var issuer = jwtSettings["Issuer"];
+var audience = jwtSettings["Audience"];
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = issuer,
+        ValidAudience = audience,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey!))
+    };
+});
+
+// Регистрируем JWT сервис
+builder.Services.AddScoped<IJwtService, JwtService>();
+
 var app = builder.Build();
 
 app.UseCors("AllowReactApp"); // Включаем правило CORS
@@ -62,6 +94,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication(); // Добавляем аутентификацию
 app.UseAuthorization();
 
 app.MapControllers();

@@ -1,45 +1,107 @@
 import { useState, useEffect } from 'react'
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
+import { AuthProvider, useAuth } from './context/AuthContext'
+import { ToastProvider } from './context/ToastContext'
+import Header from './components/Header'
+import ProductList from './components/ProductList'
+import Cart from './components/Cart'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import AdminPanel from './pages/AdminPanel'
 import axios from 'axios'
 import './App.css'
 
-function App() {
-  // 1. Создаем "состояние" для хранения продуктов. Изначально это пустой массив [].
-  const [products, setProducts] = useState([])
+// Компонент для защищенных маршрутов
+const ProtectedRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  
+  if (loading) {
+    return <div className="loading">Loading...</div>;
+  }
+  
+  if (!user) {
+    return <Navigate to="/login" />;
+  }
+  
+  return children;
+};
 
-  // 2. useEffect срабатывает ОДИН РАЗ при загрузке страницы
+// Компонент для публичных маршрутов (перенаправляет если пользователь уже авторизован)
+const PublicRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  
+  if (loading) {
+    return <div className="loading">Loading...</div>;
+  }
+  
+  if (user) {
+    return <Navigate to="/" />;
+  }
+  
+  return children;
+};
+
+function AppContent() {
+  const [products, setProducts] = useState([]);
+  const { user } = useAuth();
+
   useEffect(() => {
-    fetchProducts()
-  }, [])
+    fetchProducts();
+  }, []);
 
-  // 3. Функция, которая идет в твой .NET API за продуктами
   const fetchProducts = async () => {
     try {
-      // ВАЖНО: Замени порт 7231 на тот, который написан в твоем Swagger'е!
-      const response = await axios.get('https://localhost:7231/api/Products')
-      setProducts(response.data) // Записываем полученные продукты в наше состояние
+      const response = await axios.get('http://localhost:5023/api/Products');
+      setProducts(response.data);
     } catch (error) {
-      console.error("Ошибка при загрузке продуктов:", error)
+      console.error("Error fetching products:", error);
     }
-  }
+  };
 
-  // 4. Отрисовка страницы (HTML-подобный код JSX)
   return (
-    <div className="app-container">
-      <h1>Smart Grocery Store</h1>
+    <div className="app">
+      <Header user={user} />
       
-      <div className="products-grid">
-        {/* Пробегаемся по массиву продуктов и рисуем карточку для каждого */}
-        {products.map((product) => (
-           <div key={product.id} className="product-card">
-              <h3>{product.name}</h3>
-              <p>{product.description}</p>
-              <p className="price">${product.price}</p>
-              <button>Add to Cart</button>
-           </div>
-        ))}
-      </div>
+      <main className="main-content">
+        <Routes>
+          <Route path="/" element={<ProductList products={products} />} />
+          <Route path="/cart" element={
+            <ProtectedRoute>
+              <Cart />
+            </ProtectedRoute>
+          } />
+          <Route path="/admin" element={
+            <ProtectedRoute>
+              <AdminPanel />
+            </ProtectedRoute>
+          } />
+          <Route path="/login" element={
+            <PublicRoute>
+              <Login />
+            </PublicRoute>
+          } />
+          <Route path="/register" element={
+            <PublicRoute>
+              <Register />
+            </PublicRoute>
+          } />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </main>
     </div>
-  )
+  );
 }
 
-export default App
+function App() {
+  return (
+    <ToastProvider>
+      <AuthProvider>
+        <Router>
+          <AppContent />
+        </Router>
+      </AuthProvider>
+    </ToastProvider>
+  );
+}
+
+export default App;

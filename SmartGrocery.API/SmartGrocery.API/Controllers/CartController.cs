@@ -2,11 +2,13 @@
 using Microsoft.EntityFrameworkCore;
 using SmartGrocery.API.DTOs;
 using SmartGrocery.API.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace SmartGrocery.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class CartController : ControllerBase
     {
         private readonly SmartGroceryDbContext _context;
@@ -20,13 +22,16 @@ namespace SmartGrocery.API.Controllers
         [HttpPost]
         public async Task<IActionResult> AddToCart([FromBody] AddToCartDto request)
         {
-            // Проверяем, существует ли продукт
-            var productExists = await _context.Products.AnyAsync(p => p.Id == request.ProductId);
-            if (!productExists) return NotFound("Продукт не найден");
+            // Получаем информацию о продукте
+            var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == request.ProductId);
+            if (product == null) return NotFound("Product not found");
 
             // Проверяем, существует ли юзер (пока нет авторизации, передаем ID явно)
             var userExists = await _context.Users.AnyAsync(u => u.Id == request.UserId);
-            if (!userExists) return NotFound("Пользователь не найден");
+            if (!userExists) return NotFound(new { message = "User not found" });
+
+            // Проверяем, достаточно ли товара на складе
+            if (product.StockQuantity <= 0) return BadRequest(new { message = "Product is out of stock" });
 
             // Ищем, есть ли уже этот товар в корзине этого юзера
             var existingCartItem = await _context.CartItems
@@ -34,12 +39,22 @@ namespace SmartGrocery.API.Controllers
 
             if (existingCartItem != null)
             {
-                // Если есть - просто увеличиваем количество
-                existingCartItem.Quantity += request.Quantity;
+                // Если есть - проверяем, не превысит ли новое количество доступное на складе
+                var newTotalQuantity = existingCartItem.Quantity + request.Quantity;
+                if (newTotalQuantity > product.StockQuantity)
+                {
+                    return BadRequest(new { message = $"Not enough stock. Available: {product.StockQuantity} pcs, already in cart: {existingCartItem.Quantity} pcs." });
+                }
+                existingCartItem.Quantity = newTotalQuantity;
             }
             else
             {
-                // Если нет - создаем новую запись
+                // Если нет - проверяем, достаточно ли товара на складе для запрашиваемого количества
+                if (request.Quantity > product.StockQuantity)
+                {
+                    return BadRequest(new { message = $"Not enough stock. Available: {product.StockQuantity} pcs, requested: {request.Quantity} pcs." });
+                }
+                
                 var newCartItem = new CartItem
                 {
                     UserId = request.UserId,
@@ -65,10 +80,20 @@ namespace SmartGrocery.API.Controllers
             var cartItem = await _context.CartItems.FindAsync(cartItemId);
             if (cartItem == null) return NotFound("Запись в корзине не найдена");
 
+            // Получаем информацию о продукте для проверки доступного количества
+            var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == cartItem.ProductId);
+            if (product == null) return NotFound("Продукт не найден");
+
+            // Проверяем, не превышает ли запрашиваемое количество доступное на складе
+            if (request.Quantity > product.StockQuantity)
+            {
+                return BadRequest(new { message = $"Not enough stock. Available: {product.StockQuantity} pcs, requested: {request.Quantity} pcs." });
+            }
+
             cartItem.Quantity = request.Quantity;
             await _context.SaveChangesAsync();
 
-            return Ok("Количество обновлено");
+            return Ok(new { message = "Количество обновлено" });
         }
 
         // УДАЛИТЬ КОНКРЕТНЫЙ ПРОДУКТ ИЗ КОРЗИНЫ ЮЗЕРА

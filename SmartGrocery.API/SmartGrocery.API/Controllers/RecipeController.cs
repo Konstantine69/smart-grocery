@@ -3,11 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using SmartGrocery.API.DTOs;
 using SmartGrocery.API.Models;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 
 namespace SmartGrocery.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class RecipeController : ControllerBase
     {
         private readonly SmartGroceryDbContext _context;
@@ -29,7 +31,7 @@ namespace SmartGrocery.API.Controllers
                 .ToListAsync();
 
             if (ingredients.Count == 0)
-                return BadRequest("Ваша корзина пуста. Не из чего готовить!");
+                return BadRequest(new { message = "Your cart is empty. Add some products first!" });
 
             // 2. Готовим запрос к Python ИИ-сервису
             var httpClient = _httpClientFactory.CreateClient();
@@ -43,14 +45,14 @@ namespace SmartGrocery.API.Controllers
                 var response = await httpClient.PostAsJsonAsync(pythonServiceUrl, payload);
 
                 if (!response.IsSuccessStatusCode)
-                    return StatusCode(500, "ИИ-сервис временно недоступен");
+                    return StatusCode(500, new { message = "AI service is temporarily unavailable" });
 
                 // 3. Получаем ответ от Python
                 var aiData = await response.Content.ReadFromJsonAsync<AiRecipeResponseDto>();
 
-                if (aiData == null) return StatusCode(500, "Ошибка при обработке рецепта");
+                if (aiData == null) return StatusCode(500, new { message = "Error processing recipe" });
 
-                Console.WriteLine($"AI вернул заголовок: {aiData.Title}");
+                Console.WriteLine($"AI returned title: {aiData.Title}");
 
                 // 4. Сохраняем рецепт в базу данных (таблица saved_recipes)
                 var savedRecipe = new SavedRecipe
@@ -67,13 +69,13 @@ namespace SmartGrocery.API.Controllers
                 // 5. Возвращаем результат
                 return Ok(new
                 {
-                    message = "Рецепт успешно сгенерирован и сохранен!",
+                    message = "Recipe successfully generated and saved!",
                     recipe = aiData
                 });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, $"Ошибка связи с ИИ: {ex.Message}");
+                return StatusCode(500, new { message = $"AI service communication error: {ex.Message}" });
             }
         }
     }

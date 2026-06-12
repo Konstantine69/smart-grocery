@@ -2,11 +2,13 @@
 using Microsoft.EntityFrameworkCore;
 using SmartGrocery.API.DTOs;
 using SmartGrocery.API.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace SmartGrocery.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class OrdersController : ControllerBase
     {
         private readonly SmartGroceryDbContext _context;
